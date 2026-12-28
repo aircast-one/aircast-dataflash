@@ -2,6 +2,8 @@
 
 An Aircast extension that saves every ArduPilot flight log on the companion computer while you fly, copies logs from the flight controller, warns before takeoff when no log would be saved, and explains the flight after landing.
 
+![The report of a simulated flight: the vibration is too high, everything else is good](docs/report.png)
+
 **It has only run in simulation (ArduPilot 4.7.2 SITL). It has not run on a Raspberry Pi, over a real serial cable or on a real drone.** See [What was tested](#what-was-tested).
 
 It never arms, changes the flight mode or moves the drone. It changes a parameter only when you press the button that says so, while the drone is disarmed, and through the Flight controller tools extension, which saves a backup first.
