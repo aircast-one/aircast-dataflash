@@ -59,6 +59,9 @@ class Disk:
             self.room = max(end, size) + ROOM_STEP
         os.pwrite(self.file, data, number * BLOCK)
 
+    def recheck(self):
+        self.full = self.full and not self.library.fits(ROOM_STEP)
+
     def note(self, recording):
         self.library.write(self.state, asdict(recording))
 

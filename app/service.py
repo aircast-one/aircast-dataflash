@@ -167,10 +167,12 @@ class Service:
 
     def delete(self, _, name):
         self.library.delete(self.find(name))
+        self.recorder.disk.recheck()
         return {}
 
     def save(self, sent):
         self.settings.keep(sent.get("space"))
+        self.recorder.disk.recheck()
         return {}
 
     def fix(self, _, name):

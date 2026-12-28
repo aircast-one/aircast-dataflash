@@ -1,6 +1,6 @@
 import time
 
-from preflight import STREAM
+from preflight import FILE, STREAM
 from settings import SPACES
 
 MB = 1_000_000
@@ -45,6 +45,11 @@ def warning_blocks(view):
     ]
 
 
+def menu_warning_blocks(view):
+    full = any(warning.key == "disk" for warning in view.warnings)
+    return [*warning_blocks(view), *([space_form(view)] if full else [])]
+
+
 BRIEF = {
     "off": "Off",
     "bitmask": "Almost empty",
@@ -79,22 +84,42 @@ def fix_form(name):
     }
 
 
-def recording_blocks(view):
-    state = view.state
+def backend_of(state):
     backend = (state.params or {}).get("LOG_BACKEND_TYPE")
-    if not state.connected or not state.ardupilot or backend is None:
+    return None if not state.connected or not state.ardupilot or backend is None else int(backend)
+
+
+def recording_text(backend):
+    if backend & STREAM:
+        return f"Every flight is saved here while you fly. {WAIT}"
+    if backend & FILE:
+        return (
+            "Flights are saved only on the flight controller. If its card burns or breaks in a crash, the log is lost."
+        )
+    return "Flights are not saved on this computer."
+
+
+def recording_blocks(view):
+    backend = backend_of(view.state)
+    if backend is None:
         return []
-    on = bool(int(backend) & STREAM)
-    text = (
-        f"Every flight is saved here while you fly. {WAIT}"
-        if on
-        else "Flights are saved only on the flight controller. If its card burns or breaks in a crash, the log is lost."
-    )
+    on = bool(backend & STREAM)
     fix = "unstream" if on else "stream"
+    offered = view.state.armed or any(warning.fix == fix for warning in view.warnings)
     return [
-        {"type": "row", "title": "Copy of each flight", "text": text, "tone": "ok" if on else "attention"},
-        *([] if state.armed else [{"type": "form", "form": fix_form(fix)}]),
+        {
+            "type": "row",
+            "title": "Copy of each flight",
+            "text": recording_text(backend),
+            "badge": {"text": "On" if on else "Off", "tone": "ok" if on else "attention"},
+        },
+        *([] if offered else [{"type": "form", "form": fix_form(fix)}]),
     ]
+
+
+def menu_recording_blocks(view):
+    backend = backend_of(view.state)
+    return [] if backend is None or backend & STREAM else recording_blocks(view)
 
 
 def finding_block(finding):
@@ -225,7 +250,8 @@ def menu(view):
     return {
         "status": status(view.state),
         "sections": [
-            *section("Before takeoff", warning_blocks(view)),
+            *section("Before takeoff", menu_warning_blocks(view)),
+            *section("Recording", menu_recording_blocks(view)),
             *section("Saved flights", flights(view)),
             *section("Logs on the flight controller", autopilot_blocks(view)),
         ],
@@ -248,8 +274,28 @@ def flight(view):
     }
 
 
+def space_form(view):
+    return {
+        "type": "form",
+        "form": {
+            "label": "Save",
+            "method": "PUT",
+            "path": "/settings",
+            "success": "Saved",
+            "fields": [
+                {
+                    "name": "space",
+                    "label": "Space for logs",
+                    "type": "select",
+                    "value": str(view.space),
+                    "options": [{"value": str(space), "label": f"{space // 1000} GB"} for space in SPACES],
+                }
+            ],
+        },
+    }
+
+
 def settings(view):
-    options = [{"value": str(space), "label": f"{space // 1000} GB"} for space in SPACES]
     return {
         "status": status(view.state),
         "sections": [
@@ -263,24 +309,7 @@ def settings(view):
                         "text": f"Logs use {size(view.used)} now. When the space is full, the oldest go first. "
                         "The newest 3 always stay, and 500 MB of the card is never used.",
                     },
-                    {
-                        "type": "form",
-                        "form": {
-                            "label": "Save",
-                            "method": "PUT",
-                            "path": "/settings",
-                            "success": "Saved",
-                            "fields": [
-                                {
-                                    "name": "space",
-                                    "label": "Space for logs",
-                                    "type": "select",
-                                    "value": str(view.space),
-                                    "options": options,
-                                }
-                            ],
-                        },
-                    },
+                    space_form(view),
                 ],
             },
         ],

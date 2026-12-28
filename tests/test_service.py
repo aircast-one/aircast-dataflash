@@ -162,3 +162,60 @@ def test_a_broken_log_is_reported_not_retried_forever(device):
     device.reports.make(path)
     assert device.reports.waiting() is None
     assert "empty" in device.reports.of(path)["error"]
+
+
+def buttons(menu):
+    return [
+        block["form"]["path"]
+        for section in menu["sections"]
+        if section["title"] in ("Before takeoff", "Recording")
+        for block in section["blocks"]
+        if block["type"] == "form"
+    ]
+
+
+def test_the_main_page_offers_recording_until_it_is_on(device):
+    device.link.params["LOG_BACKEND_TYPE"] = 1.0
+    device.link.running = 1
+    menu = ask(device, "GET", "/page/menu")[1]
+    assert menu["sections"][0]["title"] == "Recording"
+    assert menu["sections"][0]["blocks"][0]["badge"]["text"] == "Off"
+    assert buttons(menu) == ["/fixes/stream"]
+    assert ask(device, "PUT", "/fixes/stream", {})[0] == 200
+    menu = ask(device, "GET", "/page/menu")[1]
+    assert "Recording" not in [section["title"] for section in menu["sections"]]
+    assert "Restart the flight controller" in menu["sections"][0]["blocks"][0]["text"]
+
+
+def test_with_logging_off_nothing_claims_the_card_has_the_flights(device):
+    device.link.params["LOG_BACKEND_TYPE"] = 0.0
+    device.link.running = 0
+    menu = ask(device, "GET", "/page/menu")[1]
+    assert buttons(menu) == ["/fixes/logging", "/fixes/stream"]
+    assert "saved only on the flight controller" not in json.dumps(menu)
+
+
+@pytest.mark.parametrize("path", ["/page", "/page/menu"])
+def test_a_log_that_never_arrives_can_be_turned_off_beside_the_warning(device, path):
+    device.link.params["LOG_BACKEND_TYPE"] = 2.0
+    device.link.running = 2
+    device.clock.time += 20
+    device.link.vehicle = replace(device.link.vehicle, heard=device.clock(), healthy=False)
+    page = ask(device, "GET", path)[1]
+    [alert, form] = page["sections"][0]["blocks"]
+    assert "isn't reaching this computer" in alert["text"]
+    assert form["form"]["path"] == "/fixes/unstream"
+    assert buttons(page) == ["/fixes/unstream"]
+
+
+def test_a_full_computer_is_fixed_beside_the_warning(device):
+    device.link.params["LOG_BACKEND_TYPE"] = 3.0
+    device.link.running = 3
+    device.recorder.disk.full = True
+    assert buttons(ask(device, "GET", "/page/menu")[1]) == ["/settings"]
+    device.shelf.free = lambda path: 0
+    assert ask(device, "PUT", "/settings", {"space": "5000"})[0] == 200
+    assert buttons(ask(device, "GET", "/page/menu")[1]) == ["/settings"]
+    device.shelf.free = lambda path: 10**12
+    assert ask(device, "PUT", "/settings", {"space": "5000"})[0] == 200
+    assert buttons(ask(device, "GET", "/page/menu")[1]) == []

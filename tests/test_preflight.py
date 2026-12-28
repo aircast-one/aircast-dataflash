@@ -31,7 +31,7 @@ def test_a_drone_that_logs_has_no_warnings():
         ({"params": params(LOG_BITMASK=0.0)}, "bitmask", "messages"),
         ({"healthy": False}, "storage", ""),
         ({"streaming": False, "waited": 20, "healthy": False}, "storage", ""),
-        ({"streaming": False, "waited": 20, "armed": True}, "stream", ""),
+        ({"streaming": False, "waited": 20, "armed": True}, "stream", "unstream"),
         (
             {
                 "streaming": False,
@@ -41,7 +41,7 @@ def test_a_drone_that_logs_has_no_warnings():
                 "params": params(LOG_BACKEND_TYPE=2.0),
             },
             "stream",
-            "",
+            "unstream",
         ),
         ({"newest_size": 0}, "empty", ""),
         ({"disk_full": True}, "disk", ""),
