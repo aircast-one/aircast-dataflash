@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import page
-from aircast import Refused, write_params
+from aircast import Refused, wire, write_params
 from preflight import READ, STREAM, State, fixes, warnings
 
 PRIVATE = Path("/boot/firmware/aircast-fight-mode")
@@ -11,6 +11,7 @@ NOTE = "before a flight logging change"
 ASK_EVERY = 30
 SAY_EVERY = 60
 LIST_AFTER = 30
+WIRE_EVERY = 5
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,7 @@ class Service:
         self.armed = False
         self.turned = 0
         self.failed = None
+        self.wire = None
 
     def routes(self):
         return {
@@ -85,6 +87,7 @@ class Service:
             disk_full=self.recorder.disk.full,
             card_failed=self.failed is not None and self.failed >= self.link.restarted,
             newest_size=entries[0].size if entries else None,
+            wire=self.wire,
         )
 
     def view(self):
@@ -139,6 +142,11 @@ class Service:
         self.asked = self.clock()
         for name in READ:
             self.link.ask_param(name)
+
+    def watch_wire(self):
+        while True:
+            self.wire = wire()
+            time.sleep(WIRE_EVERY)
 
     def watch_logs(self):
         while True:

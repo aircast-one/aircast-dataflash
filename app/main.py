@@ -36,7 +36,7 @@ def main():
         mavlink.MAVLINK_MSG_ID_LOG_DATA: downloads.entry,
     }
     link.tick = service.tick
-    for work in (recorder.disk.run, link.run, reports.run, service.watch_logs):
+    for work in (recorder.disk.run, link.run, reports.run, service.watch_logs, service.watch_wire):
         forever(work)
     socket = Path(os.environ.get("RUNTIME_DIRECTORY", ".")) / "api.sock"
     print(f"dataflash listens on {socket}", flush=True)
