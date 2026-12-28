@@ -4,6 +4,10 @@ An Aircast extension that saves every ArduPilot flight log on the companion comp
 
 ![The report of a simulated flight: the vibration is too high, everything else is good](docs/report.png)
 
+[Aircast](https://aircast.one/?utm_source=github&utm_medium=readme&utm_campaign=aircast-dataflash) sends live drone video and telemetry over 4G or Starlink from a Raspberry Pi. The software is free: flash one SD card and fly.
+
+**[Get the free setup guide →](https://aircast.one/docs/start/what-you-need?utm_source=github&utm_medium=readme&utm_campaign=aircast-dataflash)**
+
 **It has only run in simulation (ArduPilot 4.7.2 SITL). It has not run on a Raspberry Pi, over a real serial cable or on a real drone.** See [What was tested](#what-was-tested).
 
 It never arms, changes the flight mode or moves the drone. It changes a parameter only when you press the button that says so, while the drone is disarmed, and through the Flight controller tools extension, which saves a backup first.
@@ -38,7 +42,7 @@ It never arms, changes the flight mode or moves the drone. It changes a paramete
 
 ## Traffic
 
-Log data stays between the flight controller and this computer. This needs an `aircastd` that sends log messages only to the program that asked for them. Without [aircastd#123](https://github.com/aircast-one/aircastd/pull/123) every log block also goes to every connected ground station and the cloud.
+Log data stays between the flight controller and this computer. This needs an `aircastd` that sends log messages only to the program that asked for them. With older drone software every log block also goes to every connected ground station and the cloud.
 
 ## The checks
 
