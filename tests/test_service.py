@@ -219,3 +219,64 @@ def test_a_full_computer_is_fixed_beside_the_warning(device):
     device.shelf.free = lambda path: 10**12
     assert ask(device, "PUT", "/settings", {"space": "5000"})[0] == 200
     assert buttons(ask(device, "GET", "/page/menu")[1]) == []
+
+
+PINS = {"kind": "pins", "baud": 115200}
+
+
+def recording(page):
+    [section] = [section for section in page["sections"] if section["title"] == "Recording"]
+    return section["blocks"]
+
+
+@pytest.mark.parametrize(
+    ("wire", "says", "asks"),
+    [
+        (PINS, "runs at 115200 baud, too slow", "parts of each log will be lost"),
+        ({"kind": "pins", "baud": 921600}, "fast enough: 921600 baud", "stopped. Turn it on?"),
+        ({"kind": "usb"}, "fast enough: USB", "stopped. Turn it on?"),
+        (None, "the log is lost.", "needs 460800 baud or more"),
+    ],
+)
+def test_recording_is_offered_with_the_speed_of_this_link(device, wire, says, asks):
+    device.link.params["LOG_BACKEND_TYPE"] = 1.0
+    device.link.running = 1
+    device.service.wire = wire
+    [row, form] = recording(ask(device, "GET", "/page/menu")[1])
+    assert says in row["text"]
+    assert asks in form["form"]["confirm"]
+    assert ask(device, "GET", "/page/flight")[1]["sections"][0]["blocks"] == []
+
+
+def test_recording_over_a_slow_link_is_warned_about_once(device):
+    device.service.wire = PINS
+    [row] = ask(device, "GET", "/page/flight")[1]["sections"][0]["blocks"]
+    assert (row["text"], row["tone"]) == ("Link too slow", "attention")
+    page = ask(device, "GET", "/page")[1]
+    assert json.dumps(page).count("115200 baud") == 1
+    assert device.link.spoken == []
+    device.service.wire = {"kind": "usb"}
+    assert ask(device, "GET", "/page/flight")[1]["sections"][0]["blocks"] == []
+
+
+def test_an_aircast_that_does_not_answer_leaves_the_speed_unknown(monkeypatch):
+    def silent(*args):
+        raise aircast.Refused(503, "Aircast doesn't answer")
+
+    monkeypatch.setattr(aircast, "call", silent)
+    assert aircast.wire() is None
+
+
+def test_the_download_comes_before_the_passed_checks(device):
+    path = add(device, log({"VIBE": lambda t: (0, 70, 65, 12, 0)}))
+    device.reports.make(path)
+    menu = ask(device, "GET", "/page/menu")[1]
+    flight = next(block for section in menu["sections"] for block in section["blocks"] if block["type"] == "folded")
+    kinds = [block["type"] for block in flight["blocks"]]
+    [passed] = next(block["items"] for block in flight["blocks"] if block["type"] == "list")
+    assert kinds.index("links") < kinds.index("list")
+    assert passed["title"] == f"{len(passed['lines'])} checks passed"
+    assert any(line.startswith("Accelerometer clipping: ") for line in passed["lines"])
+    shown = [block["badge"] for block in flight["blocks"] if block["type"] == "row"]
+    assert shown[0]["text"].startswith("Problem at ")
+    assert "ok" not in {badge["tone"] for badge in shown}

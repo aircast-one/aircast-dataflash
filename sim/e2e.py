@@ -77,7 +77,12 @@ def checked(count=1):
 
 
 def findings(flight):
-    return {block["title"]: block for block in flight["blocks"] if block["type"] == "row"}
+    lists = [item for block in flight["blocks"] if block["type"] == "list" for item in block["items"]]
+    passed = [line.split(": ", 1) for item in lists for line in item["lines"]]
+    return {
+        **{block["title"]: block for block in flight["blocks"] if block["type"] == "row"},
+        **{title: {"title": title, "text": text, "badge": {"text": "Good", "tone": "ok"}} for title, text in passed},
+    }
 
 
 def saved():

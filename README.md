@@ -30,7 +30,7 @@ It never arms, changes the flight mode or moves the drone. It changes a paramete
 ### Two things to know first
 
 - **ArduPilot refuses to arm when the stream is on and nobody receives it** ("Logging failed"). If this computer is off or the extension is stopped, the drone will not arm. Press **Stop recording here** before you uninstall. A drone that is already flying keeps flying.
-- **The link must be fast enough.** The log takes about 28 kB/s on top of telemetry. See the table below. A slow serial link loses parts of the log, and the report says how many. It needs 460800 baud or more, or USB. Aircast uses 115200 on serial pins unless you change it.
+- **The link must be fast enough.** The log takes about 28 kB/s on top of telemetry. See the table below. A slow serial link loses parts of the log, and the report says how many. It needs 460800 baud or more, or USB. Aircast uses 115200 on serial pins unless you change it. The page shows the speed your link runs at, and warns when it is too slow.
 
 ## Space
 

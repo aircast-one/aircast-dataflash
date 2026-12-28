@@ -39,6 +39,13 @@ def call(method, path, body=None, timeout=5):
         raise Refused(503, f"Aircast doesn't answer: {error}") from error
 
 
+def wire():
+    try:
+        return call("GET", "vehicle").get("wire")
+    except Refused:
+        return None
+
+
 def write_params(params, note):
     try:
         changes = call("PUT", f"{FC_TOOLS}/params", {"params": params, "note": note}, WRITE_TIMEOUT)["changes"]

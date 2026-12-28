@@ -1,6 +1,6 @@
 import time
 
-from preflight import FILE, STREAM
+from preflight import FAST_BAUD, FASTER, FILE, STREAM
 from settings import SPACES
 
 MB = 1_000_000
@@ -40,7 +40,11 @@ def warning_blocks(view):
         for warning in view.warnings
         for block in (
             {"type": "alert", "tone": warning.tone, "text": f"{warning.title}. {warning.text}"},
-            *([{"type": "form", "form": fix_form(warning.fix)}] if warning.fix and not view.state.armed else []),
+            *(
+                [{"type": "form", "form": fix_form(warning.fix, view.state)}]
+                if warning.fix and not view.state.armed
+                else []
+            ),
         )
     ]
 
@@ -55,6 +59,7 @@ BRIEF = {
     "bitmask": "Almost empty",
     "restart": "Restart needed",
     "stream": "Not recording",
+    "slow": "Link too slow",
     "storage": "Can't be saved",
     "empty": "Last one empty",
     "disk": "No room here",
@@ -62,19 +67,26 @@ BRIEF = {
 
 
 FIXES = {
-    "logging": ("Turn on logging", "Saved. Restart the flight controller", ""),
-    "messages": ("Log the usual messages", "Saved", ""),
-    "stream": (
-        "Record on this computer",
-        "Saved. Restart the flight controller",
-        f"{WAIT} The serial link needs 460800 baud or more, or USB. Turn it on?",
-    ),
-    "unstream": ("Stop recording here", "Saved. Restart the flight controller", ""),
+    "logging": ("Turn on logging", "Saved. Restart the flight controller"),
+    "messages": ("Log the usual messages", "Saved"),
+    "stream": ("Record on this computer", "Saved. Restart the flight controller"),
+    "unstream": ("Stop recording here", "Saved. Restart the flight controller"),
 }
 
 
-def fix_form(name):
-    label, success, confirm = FIXES[name]
+def record_question(state):
+    if state.fast:
+        return f"{WAIT} Turn it on?"
+    if state.slow:
+        return (
+            f"{WAIT} The serial link runs at {state.baud} baud, so parts of each log will be lost. Turn it on anyway?"
+        )
+    return f"{WAIT} The serial link needs {FAST_BAUD} baud or more, or USB. Turn it on?"
+
+
+def fix_form(name, state):
+    label, success = FIXES[name]
+    confirm = record_question(state) if name == "stream" else ""
     return {
         "label": label,
         "method": "PUT",
@@ -89,7 +101,15 @@ def backend_of(state):
     return None if not state.connected or not state.ardupilot or backend is None else int(backend)
 
 
-def recording_text(backend):
+def link_text(state):
+    if state.slow:
+        return f"The serial link runs at {state.baud} baud, too slow for the whole log. {FASTER}"
+    if state.fast:
+        return f"The link is fast enough: {f'{state.baud} baud' if state.baud else 'USB'}."
+    return ""
+
+
+def saved_text(backend):
     if backend & STREAM:
         return f"Every flight is saved here while you fly. {WAIT}"
     if backend & FILE:
@@ -105,15 +125,16 @@ def recording_blocks(view):
         return []
     on = bool(backend & STREAM)
     fix = "unstream" if on else "stream"
+    warned = any(warning.key == "slow" for warning in view.warnings)
     offered = view.state.armed or any(warning.fix == fix for warning in view.warnings)
     return [
         {
             "type": "row",
             "title": "Copy of each flight",
-            "text": recording_text(backend),
+            "text": " ".join(filter(None, (saved_text(backend), "" if warned else link_text(view.state)))),
             "badge": {"text": "On" if on else "Off", "tone": "ok" if on else "attention"},
         },
-        *([] if offered else [{"type": "form", "form": fix_form(fix)}]),
+        *([] if offered else [{"type": "form", "form": fix_form(fix, view.state)}]),
     ]
 
 
@@ -145,6 +166,18 @@ def verdict(report, working):
     return {"text": "Nothing wrong found", "tone": "ok"}
 
 
+def passed_block(passed):
+    return {
+        "type": "list",
+        "items": [
+            {
+                "title": counted(len(passed), "check passed", "checks passed"),
+                "lines": [f"{finding['title']}: {finding['value']}" for finding in passed],
+            }
+        ],
+    }
+
+
 def log_block(log, first):
     report = log.report
     began = (report or {}).get("began") or log.about.get("began")
@@ -153,6 +186,9 @@ def log_block(log, first):
     air = f"{span(report['flown'])} in the air" if report and "flown" in report else ""
     full = log.about.get("full") and "stopped early, no room" or ""
     findings = (report or {}).get("findings", [])
+    passed = [finding for finding in findings if finding["tone"] == "ok"]
+    others = [finding for finding in findings if finding["tone"] != "ok"]
+    timed = any(finding["at"] is not None for finding in others)
     error = (report or {}).get("error")
     return {
         "type": "folded",
@@ -163,9 +199,10 @@ def log_block(log, first):
         "blocks": [
             {"type": "text", "text": " · ".join(filter(None, (origin, size(log.size), full)))},
             *([{"type": "text", "text": error}] if error else []),
-            *([{"type": "text", "text": "Times are counted from arming."}] if findings else []),
-            *map(finding_block, findings),
+            *([{"type": "text", "text": "Times are counted from arming."}] if timed else []),
+            *map(finding_block, others),
             {"type": "links", "links": [{"label": "Download .bin", "path": f"/logs/{log.name}.bin"}]},
+            *([passed_block(passed)] if passed else []),
             {
                 "type": "form",
                 "form": {

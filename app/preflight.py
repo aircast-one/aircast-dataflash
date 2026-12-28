@@ -4,6 +4,7 @@ FILE, STREAM = 1, 2
 COPTERS = frozenset((2, 3, 4, 13, 14, 15, 29, 35))
 COPTER_BITS, OTHER_BITS = 180222, 65535
 BUFFER = 50
+FAST_BAUD = 460800
 READ = ("LOG_BACKEND_TYPE", "LOG_BITMASK", "LOG_MAV_BUFSIZE", "LOG_FILE_MB_FREE", "LOG_DISARMED")
 
 
@@ -22,11 +23,24 @@ class State:
     disk_full: bool = False
     card_failed: bool = False
     newest_size: int | None = None
+    wire: dict | None = None
 
     @property
     def ready(self):
         accepted = not self.armed and self.healthy is not False
         return bool((self.running or 0) & STREAM) and (self.streaming or accepted)
+
+    @property
+    def baud(self):
+        return (self.wire or {}).get("baud")
+
+    @property
+    def slow(self):
+        return self.baud is not None and self.baud < FAST_BAUD
+
+    @property
+    def fast(self):
+        return self.wire is not None and not self.slow
 
 
 @dataclass(frozen=True)
@@ -40,6 +54,10 @@ class Warning:
 
 
 PATIENCE = 15
+FASTER = (
+    "Set the flight controller's SERIALx_BAUD for this port to 460 and restart it, "
+    f"then set {FAST_BAUD} on the Telemetry page. Or connect it over USB."
+)
 
 
 def fixes(state):
@@ -98,6 +116,15 @@ def warnings(state):
             "If that doesn't help, stop recording here.",
             "Log is not reaching the companion computer",
             "unstream",
+        ),
+        backend & STREAM
+        and state.slow
+        and Warning(
+            "slow",
+            "attention",
+            "The serial link is too slow for the whole log",
+            f"It runs at {state.baud} baud, so parts of each log will be lost. {FASTER}",
+            "",
         ),
         (state.card_failed or (broken and not lost))
         and running & FILE
