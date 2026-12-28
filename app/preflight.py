@@ -95,8 +95,9 @@ def warnings(state):
             "problem",
             "The log isn't reaching this computer",
             "ArduPilot refuses to arm until it does. Restart the flight controller. "
-            "If that doesn't help, turn off recording below.",
+            "If that doesn't help, stop recording here.",
             "Log is not reaching the companion computer",
+            "unstream",
         ),
         (state.card_failed or (broken and not lost))
         and running & FILE
@@ -123,7 +124,7 @@ def warnings(state):
             "disk",
             "attention",
             "This computer has no room for a log",
-            "The next flight won't be recorded here. Delete old logs below, or allow more space.",
+            "The next flight won't be recorded here. Delete a saved flight, or allow more space for logs.",
             "Companion computer is full, no log copy",
         ),
         state.private

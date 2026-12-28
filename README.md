@@ -24,7 +24,7 @@ It never arms, changes the flight mode or moves the drone. It changes a paramete
 ## Set up
 
 1. Install Flight controller tools and this extension.
-2. Open its settings and press **Record on this computer**. This sets `LOG_BACKEND_TYPE` to also stream, and `LOG_MAV_BUFSIZE` to 50. Logging to the SD card stays on.
+2. Open it and press **Record on this computer**. This sets `LOG_BACKEND_TYPE` to also stream, and `LOG_MAV_BUFSIZE` to 50. Logging to the SD card stays on.
 3. Restart the flight controller. The page says **Ready to record**.
 
 ### Two things to know first
