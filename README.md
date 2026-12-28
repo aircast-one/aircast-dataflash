@@ -1,0 +1,110 @@
+# Autopilot logs
+
+An Aircast extension that saves every ArduPilot flight log on the companion computer while you fly, copies logs from the flight controller, warns before takeoff when no log would be saved, and explains the flight after landing.
+
+**It has only run in simulation (ArduPilot 4.7.2 SITL). It has not run on a Raspberry Pi, over a real serial cable or on a real drone.** See [What was tested](#what-was-tested).
+
+It never arms, changes the flight mode or moves the drone. It changes a parameter only when you press the button that says so, while the drone is disarmed, and through the Flight controller tools extension, which saves a backup first.
+
+## What it does
+
+| | |
+| --- | --- |
+| **Saves in flight** | ArduPilot sends its log over MAVLink as it writes it (`LOG_BACKEND_TYPE` bit 2). The file on this computer survives a burnt SD card, and a flight controller that loses power. |
+| **Copies logs** | Lists the logs on the flight controller while the drone is disarmed and copies the ones you choose. Every saved log downloads as `.bin`. |
+| **Warns before takeoff** | On the Flight page and as a message in the ground station: logging is off, `LOG_BITMASK` is 0, a changed setting still needs a restart, the card is full or broken, the newest log is empty, or the log doesn't reach this computer. |
+| **Explains** | Fixed checks, no AI. Each finding shows what was measured, when, and what to check next. When the log lacks the messages for a check, it says "Not enough data". |
+
+## Set up
+
+1. Install Flight controller tools and this extension.
+2. Open its settings and press **Record on this computer**. This sets `LOG_BACKEND_TYPE` to also stream, and `LOG_MAV_BUFSIZE` to 50. Logging to the SD card stays on.
+3. Restart the flight controller. The page says **Ready to record**.
+
+### Two things to know first
+
+- **ArduPilot refuses to arm when the stream is on and nobody receives it** ("Logging failed"). If this computer is off or the extension is stopped, the drone will not arm. Press **Stop recording here** before you uninstall. A drone that is already flying keeps flying.
+- **The link must be fast enough.** The log takes about 28 kB/s on top of telemetry. See the table below. A slow serial link loses parts of the log, and the report says how many. It needs 460800 baud or more, or USB. Aircast uses 115200 on serial pins unless you change it.
+
+## Space
+
+- Logs use up to 2 GB. You can choose 1, 2, 5, 10 or 20 GB.
+- The oldest logs go first. The newest 3 always stay.
+- 500 MB of the card is never used.
+- When there is no room, the flight controller still gets its answers, so a full card here never stops the drone from arming. The page warns that the flight isn't recorded.
+- In no-trace mode nothing is saved.
+
+## Traffic
+
+Log data stays between the flight controller and this computer. This needs an `aircastd` that sends log messages only to the program that asked for them. Without [aircastd#123](https://github.com/aircast-one/aircastd/pull/123) every log block also goes to every connected ground station and the cloud.
+
+## The checks
+
+A value has to stay over its limit for 1 second to count. This second is our choice, except where the source gives its own time. Only the time in the air counts.
+
+| Check | Limit | Source |
+| --- | --- | --- |
+| Vibration | over 30 m/s²: check, over 60 m/s²: problem | [Measuring vibration](https://ardupilot.org/copter/docs/common-measuring-vibration.html) gives 30 as the highest acceptable value. 60 is our choice |
+| Which axis | X and Y: propellers and motors. X or Y: mounting. Z: propeller track or motor play | same page |
+| Clipping | 0 is good, under 100: check, 100 or more: problem | same page: "low numbers (<100) are likely ok" |
+| Battery | under `BATT_LOW_VOLT` or `BATT_CRT_VOLT` for `BATT_LOW_TIMER` seconds, or under `MOT_BAT_VOLT_MIN` | `AP_BattMonitor_Params.cpp`, `AP_MotorsMulticopter.cpp` |
+| Flight controller power | changes by more than 0.15 V | [Diagnosing problems using logs](https://ardupilot.org/copter/docs/common-diagnosing-problems-using-logs.html) |
+| Compass interference | the field changes by 30%: check, 60%: problem, compared with the field before takeoff | same page |
+| Compass field | outside 185 to 875 mGauss | `AP_Arming.cpp` |
+| Position estimate | the two-out-of-three rule of `ekf_check.cpp` with `FS_EKF_THRESH` (0.8 when it is off) for 1 second: problem. One value over it: check | `ArduCopter/ekf_check.cpp` |
+| Motor power | throttle over 90%, or a motor at `MOT_SPIN_MAX`, for 1 second | `ArduCopter/crash_check.cpp`, `AP_MotorsMulticopter.cpp` |
+| Motor balance | "Yaw Imbalance" or "Potential Thrust Loss" from ArduPilot, or the yaw I term over 75% of `ATC_RAT_YAW_IMAX` | `ArduCopter/crash_check.cpp` |
+| Failsafes and errors | every `ERR` message that isn't "resolved" | [ERR table](https://ardupilot.org/copter/docs/common-downloading-and-analyzing-data-logs-in-mission-planner.html), `AP_Logger.h` |
+| Log stops in the air | armed, no landing and no disarming at the end | |
+
+The motor and position checks follow ArduCopter. On planes and rovers the motor checks say so and stay out.
+
+## What was tested
+
+Everything below ran in ArduPilot Copter 4.7.2 SITL, with this extension installed as a package beside a real `aircastd`, on a Mac.
+
+| Test | Result |
+| --- | --- |
+| Normal flight, 1 minute in the air | Saved while flying. 0 of 15,499 parts missing. The report found nothing wrong |
+| Flight controller killed in the air | The log opens and ends at the cut. 0 of 12,566 parts missing |
+| Copy a 9 MB log from the flight controller | 12 to 31 s, the same byte for byte |
+| Log data on the ground station link | 0 B/s, in flight and while copying |
+| CPU while recording | extension 2.0%, `aircastd` 1.8% of one core |
+| Memory | 32 MB |
+| Memory card full, logging off | Warned on the page and in the ground station |
+| Logging turned on with the buttons, then a restart | Ready to record, and no false warnings on the ground |
+| Vibration, magnetic field, weak motors added in the simulator | Found |
+
+How much of the log gets through a serial link (SITL's baud limit):
+
+| Baud | Messages lost |
+| --- | --- |
+| 115200 (the Aircast default for serial pins) | 57% |
+| 230400 | 20% |
+| 460800 | 1 of 75,207 |
+| 921600 | none |
+
+When messages are lost, the report says so and suggests a faster link.
+
+**Not tested:** a Raspberry Pi, a real flight controller, a real serial cable, a real SD card, planes and rovers, other ArduPilot versions.
+
+## Develop
+
+```bash
+uv sync
+uv run pytest
+just package
+```
+
+The simulator needs Docker, a built `aircastd` and `aircast-fc-tools` for linux/arm64 in `sim/stand/`:
+
+```bash
+docker build -t dflog-stand sim/stand
+sim/scenes.sh normal killed off full vibration motor magnet
+```
+
+`sim/pilot.py` arms and flies the simulated drone. Nothing in `app/` can.
+
+## Licence
+
+GPL-3.0. Logs are read with ArduPilot's own [pymavlink](https://github.com/ArduPilot/pymavlink). Its package is LGPL-3.0, but `DFReader.py` says GPL-3.0 or later, so this extension is GPL-3.0 too.

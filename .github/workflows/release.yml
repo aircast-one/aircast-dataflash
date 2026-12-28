@@ -1,0 +1,22 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - 'v*'
+
+jobs:
+  release:
+    permissions:
+      actions: read
+      contents: read
+    uses: aircast-one/aircast-tools/.github/workflows/go-release.yml@master
+    with:
+      package_name: aircast-dataflash
+      apt_prefix: 's3:aircast-apt:aircastd'
+      apt_repo: aircastd
+      notify_fleet: false
+      package_command: python3 -m venv .uv && .uv/bin/pip -q install uv==0.9.8 && PATH="$PWD/.uv/bin:$PATH" ./build.sh && go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2 package --packager deb --target dist/
+    secrets: inherit

@@ -1,0 +1,1 @@
+{"baud":115200,"endpoints":["udps:0.0.0.0:14550","tcpc:sitl:5760"]}

@@ -1,0 +1,29 @@
+[Unit]
+Description=Aircast extension: flight controller tools
+After=aircastd.service
+StartLimitIntervalSec=300
+StartLimitBurst=20
+
+[Service]
+User=aircast-fc-tools
+RuntimeDirectory=aircast-fc-tools
+StateDirectory=aircast-fc-tools
+StateDirectoryMode=0700
+ExecStartPre=-+/usr/lib/aircast-fc-tools/prepare
+ExecStart=/usr/local/bin/aircast-fc-tools
+Restart=always
+RestartSec=5
+TimeoutStopSec=10
+CapabilityBoundingSet=
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressAllow=localhost
+IPAddressDeny=any
+
+[Install]
+WantedBy=multi-user.target

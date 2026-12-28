@@ -1,0 +1,18 @@
+[Unit]
+Description=aircastd device control plane (HTTP :80, in-process video and MAVLink)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=20
+
+[Service]
+User=root
+Group=root
+ExecStart=/usr/local/bin/aircastd
+Restart=always
+RestartSec=5
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

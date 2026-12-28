@@ -1,0 +1,10 @@
+.venv/
+.uv/
+dist/
+build/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+sim/stand/aircastd
+sim/stand/aircast-fc-tools
+sim/out/
