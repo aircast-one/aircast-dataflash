@@ -8,6 +8,8 @@ An Aircast extension that saves every ArduPilot flight log on the companion comp
 
 **[Get the free setup guide →](https://aircast.one/docs/start/what-you-need?utm_source=github&utm_medium=readme&utm_campaign=aircast-dataflash)**
 
+Crashed, or the log makes no sense? **[Ask for a log review →](https://aircast.one/extensions/@aircast/dataflash?utm_source=github&utm_medium=readme&utm_campaign=aircast-dataflash)** You don't need Aircast on the drone.
+
 **It has only run in simulation (ArduPilot 4.7.2 SITL). It has not run on a Raspberry Pi, over a real serial cable or on a real drone.** See [What was tested](#what-was-tested).
 
 It never arms, changes the flight mode or moves the drone. It changes a parameter only when you press the button that says so, while the drone is disarmed, and through the Flight controller tools extension, which saves a backup first.
