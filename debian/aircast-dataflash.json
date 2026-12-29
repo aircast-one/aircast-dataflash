@@ -7,7 +7,8 @@
     "Copies logs from the flight controller over the drone's own link",
     "Warns before takeoff when no log would be saved",
     "Explains each flight in plain words: vibration, battery, compass, motors and failsafes",
-    "Never arms, changes the flight mode or steers"
+    "Never arms, changes the flight mode or steers",
+    "Has only run in simulation so far, not on a real drone"
   ],
   "places": [
     "menu",
