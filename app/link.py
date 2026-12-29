@@ -1,16 +1,17 @@
 import os
+import socket
 import struct
 import threading
 import time
 from dataclasses import dataclass, replace
+from urllib.parse import urlsplit
 
 os.environ["MAVLINK20"] = "1"
 
+from aircast import Refused, endpoints
 from pymavlink.dialects.v20 import ardupilotmega as mavlink
-from websockets.exceptions import WebSocketException
-from websockets.sync.client import connect
 
-STREAM = os.environ.get("AIRCASTD_API", "http://127.0.0.1:80").replace("http", "ws", 1) + "/api/v1/telemetry/mavlink"
+EVERY_ADDRESS = ("", "0.0.0.0", "::")  # noqa: S104
 COMPONENT = mavlink.MAV_COMP_ID_ONBOARD_COMPUTER4
 LOGGER = mavlink.MAV_COMP_ID_LOG
 AUTOPILOT = mavlink.MAV_COMP_ID_AUTOPILOT1
@@ -31,6 +32,9 @@ WANTED = frozenset(
 HEADER, CHECKSUM, SIGNATURE = 10, 2, 13
 BLOCK_BYTES = 206
 SILENT = 5
+REOPEN = 10
+BEAT = 1
+BUFFER = 1 << 20
 TICK = 0.5
 LATE = 2000
 BACKEND = "LOG_BACKEND_TYPE"
@@ -44,6 +48,18 @@ class Vehicle:
     armed: bool
     heard: float
     healthy: bool | None = None
+
+
+def local_address(endpoint):
+    scheme, _, where = endpoint.strip().partition(":")
+    try:
+        parts = urlsplit(f"//{where}")
+        port = parts.port
+    except ValueError:
+        return None
+    if scheme != "udps" or not port:
+        return None
+    return "127.0.0.1" if (parts.hostname or "") in EVERY_ADDRESS else parts.hostname, port
 
 
 def frames(data):
@@ -70,6 +86,7 @@ class Link:
         self.listeners = {}
         self.tick = lambda: None
         self.socket = None
+        self.unreachable = False
         self.lock = threading.Lock()
         self.wire = mavlink.MAVLink(None, srcSystem=1, srcComponent=COMPONENT)
         self.wire.robust_parsing = True
@@ -87,7 +104,7 @@ class Link:
             self.wire.seq = (self.wire.seq + 1) % 256
         try:
             socket.send(packed)
-        except (OSError, WebSocketException):
+        except OSError:
             return
 
     def status_of_block(self, number):
@@ -150,11 +167,21 @@ class Link:
             healthy=self.vehicle.healthy if self.vehicle else None,
         )
 
+    def beat(self):
+        self.send(
+            mavlink.MAVLink_heartbeat_message(
+                mavlink.MAV_TYPE_ONBOARD_CONTROLLER, mavlink.MAV_AUTOPILOT_INVALID, 0, 0, mavlink.MAV_STATE_ACTIVE, 3
+            )
+        )
+
     def listen(self, socket):
-        due = 0
-        while True:
+        opened, due, greet = self.clock(), 0, 0
+        while self.clock() - max(opened, self.vehicle.heard if self.vehicle else 0) < REOPEN:
+            if self.clock() >= greet:
+                self.beat()
+                greet = self.clock() + BEAT
             try:
-                data = socket.recv(timeout=TICK)
+                data = socket.recv(65535)
             except TimeoutError:
                 data = b""
             for frame in frames(data):
@@ -166,13 +193,24 @@ class Link:
                 self.tick()
                 due = self.clock() + TICK
 
+    def talk(self):
+        address = next(filter(None, map(local_address, endpoints())), None)
+        self.unreachable = address is None
+        if address is None:
+            return
+        family = socket.AF_INET6 if ":" in address[0] else socket.AF_INET
+        with socket.socket(family, socket.SOCK_DGRAM) as link:
+            link.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, BUFFER)
+            link.settimeout(TICK)
+            link.connect(address)
+            self.socket = link
+            self.listen(link)
+
     def run(self):
         while True:
             try:
-                with connect(STREAM, compression=None, open_timeout=5) as socket:
-                    self.socket = socket
-                    self.listen(socket)
-            except (OSError, WebSocketException) as error:
+                self.talk()
+            except (OSError, Refused) as error:
                 print(f"no MAVLink from Aircast: {error}", flush=True)
             finally:
                 self.socket = None

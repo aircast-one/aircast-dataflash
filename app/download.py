@@ -9,7 +9,7 @@ from library import stamp
 from link import AUTOPILOT, mavlink
 
 CHUNK = 90
-WINDOW = 400
+WINDOW = 50
 STALL = 1.5
 TRIES = 20
 LISTING = 5

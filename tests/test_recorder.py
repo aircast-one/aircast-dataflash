@@ -103,6 +103,16 @@ def test_a_flight_controller_that_restarts_in_the_air_makes_a_second_log(drone):
     assert drone.recorder.recording.next == 2
 
 
+def test_a_block_sent_again_much_later_keeps_the_start_of_the_log(drone):
+    drone.arm()
+    drone.blocks(*range(158), *range(162, 425))
+    drone.blocks(158, 159, 160, 161, 425)
+    drone.arm(False)
+    drone.wait(21)
+    ((size, about),) = drone.logs()
+    assert (size, about["missing"]) == (426, 0)
+
+
 def test_a_restarted_program_goes_on_with_the_same_log(drone):
     drone.arm()
     drone.blocks(0, 1)

@@ -153,7 +153,7 @@ class Recorder:
         self.disk.put(number, data)
 
     def fresh(self, number):
-        return number + BACK < self.recording.next or (self.asked and number == 0 and self.recording.next > 0)
+        return self.asked and (number + BACK < self.recording.next or (number == 0 and self.recording.next > 0))
 
     def note(self):
         saved = Recording(**asdict(self.recording))

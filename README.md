@@ -25,7 +25,7 @@ It never arms, changes the flight mode or moves the drone. It changes a paramete
 
 ## Set up
 
-1. Install Flight controller tools and this extension.
+1. Install this extension. Flight controller tools comes with it.
 2. Open it and press **Record on this computer**. This sets `LOG_BACKEND_TYPE` to also stream, and `LOG_MAV_BUFSIZE` to 50. Logging to the SD card stays on.
 3. Restart the flight controller. The page says **Ready to record**.
 
@@ -45,6 +45,8 @@ It never arms, changes the flight mode or moves the drone. It changes a paramete
 ## Traffic
 
 Log data stays between the flight controller and this computer. This needs an `aircastd` that sends log messages only to the program that asked for them. With older drone software every log block also goes to every connected ground station and the cloud.
+
+It reads MAVLink from the UDP connection on the Telemetry page that waits for a ground station, port 14550 unless you changed it. Without one, the page asks you to add it. It runs in Aircast's sandbox and can't reach the network.
 
 ## The checks
 
@@ -69,16 +71,16 @@ The motor and position checks follow ArduCopter. On planes and rovers the motor 
 
 ## What was tested
 
-Everything below ran in ArduPilot Copter 4.7.2 SITL, with this extension installed as a package beside a real `aircastd`, on a Mac.
+Everything below ran in ArduPilot Copter 4.7.2 SITL, with this extension installed in the sandbox of a real `aircastd` (1.1.0 in development), on a Mac.
 
 | Test | Result |
 | --- | --- |
-| Normal flight, 1 minute in the air | Saved while flying. 0 of 15,499 parts missing. The report found nothing wrong |
-| Flight controller killed in the air | The log opens and ends at the cut. 0 of 12,566 parts missing |
-| Copy a 9 MB log from the flight controller | 12 to 31 s, the same byte for byte |
+| Normal flight, 1 minute in the air | Saved while flying. 0 of 14,734 parts missing. The report found nothing wrong |
+| Flight controller killed in the air | The log opens and ends at the cut. 0 of 10,752 parts missing |
+| Copy an 8 MB log from the flight controller | 12 s, the same byte for byte |
 | Log data on the ground station link | 0 B/s, in flight and while copying |
-| CPU while recording | extension 2.0%, `aircastd` 1.8% of one core |
-| Memory | 32 MB |
+| CPU while recording | extension 0.7%, `aircastd` 0.8% of one core |
+| Memory | 35 to 40 MB, and more for a moment while it starts and while it checks a log |
 | Memory card full, logging off | Warned on the page and in the ground station |
 | Logging turned on with the buttons, then a restart | Ready to record, and no false warnings on the ground |
 | Vibration, magnetic field, weak motors added in the simulator | Found |
@@ -88,9 +90,9 @@ How much of the log gets through a serial link (SITL's baud limit):
 | Baud | Messages lost |
 | --- | --- |
 | 115200 (the Aircast default for serial pins) | 57% |
-| 230400 | 20% |
-| 460800 | 1 of 75,207 |
-| 921600 | none |
+| 230400 | 21% |
+| 460800 | 26 of 71,502 |
+| 921600 | 2 of 72,221 |
 
 When messages are lost, the report says so and suggests a faster link.
 
@@ -104,7 +106,9 @@ uv run pytest
 just package
 ```
 
-The simulator needs Docker, a built `aircastd` and `aircast-fc-tools` for linux/arm64 in `sim/stand/`:
+`just package` needs `uv` and Go, builds `dist/` and checks it as the store does. `sim/check_package.sh` needs Docker and starts it on a plain Debian 13.
+
+The simulator needs Docker, and `aircastd` and `aircast-fc-tools` built for linux/arm64 in `sim/stand/`. It installs `dist/` as `@sim/dataflash`, because Aircast takes `@aircast/` names only from the store:
 
 ```bash
 docker build -t dflog-stand sim/stand
@@ -112,6 +116,15 @@ sim/scenes.sh normal killed off full vibration motor magnet
 ```
 
 `sim/pilot.py` arms and flies the simulated drone. Nothing in `app/` can.
+
+## Release
+
+It goes to the Aircast store as `@aircast/dataflash`, sent the way any author sends theirs, with [aircast-cli](https://github.com/aircast-one/aircast-cli).
+
+1. Raise `version` in `extension.json` and merge it.
+2. Tag that commit `v` and the version, like `v0.1.0`. The release workflow publishes it.
+
+The workflow needs the secret `AIRCAST_TOKEN`, made with `aircast-cli token github`.
 
 ## Licence
 

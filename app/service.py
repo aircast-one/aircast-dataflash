@@ -70,7 +70,7 @@ class Service:
     def state(self):
         vehicle = self.link.live()
         if not vehicle or self.connected is None:
-            return State()
+            return State(unreachable=self.link.unreachable)
         entries = self.downloads.entries
         since = max(self.connected, self.recorder.heard or 0, self.turned, self.link.restarted)
         return State(
