@@ -18,9 +18,6 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest -q
-      - run: ./build.sh
-      - run: |
-          mkdir -p dist
-          VERSION=0.0.0 go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2 package --packager deb --target dist/
+      - run: ./package.sh
       - name: The package starts on Debian 13
         run: ./sim/check_package.sh

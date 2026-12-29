@@ -1,5 +1,11 @@
+import contextlib
+import socket
+import threading
+
+import link as module
+import pytest
 from fakes import Clock
-from link import BLOCK, START, Link, frames, mavlink
+from link import BLOCK, START, Link, frames, local_address, mavlink
 
 
 def packed(message, component=1):
@@ -65,3 +71,44 @@ def test_a_changed_setting_counts_only_after_a_restart():
     assert (link.running, link.params) == (None, {})
     backend(3)
     assert link.running == 3
+
+
+@pytest.mark.parametrize(
+    ("endpoint", "address"),
+    [
+        ("udps:0.0.0.0:14550", ("127.0.0.1", 14550)),
+        ("udps::14550", ("127.0.0.1", 14550)),
+        ("udps:192.168.1.5:14551", ("192.168.1.5", 14551)),
+        ("udpc:192.168.1.5:14550", None),
+        ("serial:/dev/ttyACM0", None),
+        ("udps:0.0.0.0:port", None),
+    ],
+)
+def test_only_a_udp_connection_that_waits_is_used(endpoint, address):
+    assert local_address(endpoint) == address
+
+
+def test_it_greets_aircast_first_and_reads_the_answer(monkeypatch):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as aircast:
+        aircast.settimeout(5)
+        aircast.bind(("127.0.0.1", 0))
+        monkeypatch.setattr(module, "endpoints", lambda: [f"udps:0.0.0.0:{aircast.getsockname()[1]}"])
+        link, heard = Link(), threading.Event()
+        link.heartbeat = lambda message: heard.set()
+
+        def talk():
+            with contextlib.suppress(ConnectionRefusedError):
+                link.talk()
+
+        threading.Thread(target=talk, daemon=True).start()
+        greeting, peer = aircast.recvfrom(1000)
+        aircast.sendto(packed(heartbeat()), peer)
+        assert mavlink.MAVLink(None).decode(bytearray(greeting)).get_type() == "HEARTBEAT"
+        assert heard.wait(5)
+
+
+def test_without_a_udp_connection_it_says_so(monkeypatch):
+    monkeypatch.setattr(module, "endpoints", lambda: ["tcpc:10.0.0.2:5760"])
+    link = Link()
+    link.talk()
+    assert link.unreachable

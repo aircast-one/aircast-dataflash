@@ -16,6 +16,7 @@ class FakeLink:
         self.params = {"LOG_BACKEND_TYPE": 3.0, "LOG_BITMASK": 180222.0}
         self.running = 3
         self.restarted = 0
+        self.unreachable = False
         self.acks, self.sent, self.spoken, self.asked = [], [], [], []
         self.answer = lambda message: None
 

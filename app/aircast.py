@@ -46,6 +46,10 @@ def wire():
         return None
 
 
+def endpoints():
+    return call("GET", "settings/telemetry").get("endpoints") or []
+
+
 def write_params(params, note):
     try:
         changes = call("PUT", f"{FC_TOOLS}/params", {"params": params, "note": note}, WRITE_TIMEOUT)["changes"]

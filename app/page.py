@@ -25,6 +25,11 @@ def counted(count, one, many):
 
 
 def status(state):
+    if state.unreachable:
+        return {
+            "text": "Add a UDP connection that waits for a ground station on the Telemetry page",
+            "tone": "attention",
+        }
     if not state.connected:
         return {"text": "No flight controller", "tone": "idle"}
     if not state.ardupilot:

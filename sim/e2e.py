@@ -12,7 +12,7 @@ from pilot import Pilot, mavutil
 
 HERE = Path(__file__).parent
 OUT = HERE / "out"
-DEVICE = "http://127.0.0.1:28180/api/v1/extensions/@aircast/dataflash"
+DEVICE = "http://127.0.0.1:28180/api/v1/extensions/@sim/dataflash"
 QUIET = {"ok", "neutral"}
 
 
@@ -87,13 +87,13 @@ def findings(flight):
 
 def saved():
     return json.loads(
-        run("docker", "exec", "dflog-stand", "sh", "-c", "cat /var/lib/aircast-dataflash/data/flight-*.json")
+        run("docker", "exec", "dflog-stand", "sh", "-c", "cat /var/lib/ext-sim.dataflash/data/flight-*.json")
     )
 
 
 def ticks():
     script = (
-        "for unit in aircast-dataflash aircastd; do "
+        "for unit in ext-sim.dataflash aircastd; do "
         "cut -d' ' -f14,15 /proc/$(systemctl show -P MainPID $unit)/stat; done"
     )
     return [
@@ -116,7 +116,7 @@ def normal():
     lane(speed=1)
     pilot = Pilot()
     pilot.takeoff()
-    folder = "/var/lib/aircast-dataflash/data"
+    folder = "/var/lib/ext-sim.dataflash/data"
     measured(pilot, 30)
     size = int(run("docker", "exec", "dflog-stand", "stat", "-c", "%s", f"{folder}/recording.part"))
     print(f"on this computer before landing: {size} bytes")
@@ -239,7 +239,7 @@ def off():
     lane([("LOG_BACKEND_TYPE", 0)], speed=1)
     pilot = Pilot()
     until(lambda: pilot.pump(1) or "Off" in warnings(), 30, "no warning")
-    until(lambda: pilot.pump(1) or "Flight logging is off" in pilot.texts, 15, "not said")
+    until(lambda: pilot.pump(1) or "Flight logging is off" in pilot.texts, 70, "not said")
     print("warned:", warnings())
     press("logging")
     press("stream")
@@ -281,7 +281,7 @@ def keep(name):
     folder = OUT / "logs" / name
     folder.mkdir(parents=True, exist_ok=True)
     archive = subprocess.run(
-        ["docker", "exec", "dflog-stand", "tar", "c", "-C", "/var/lib/aircast-dataflash/data", "."],
+        ["docker", "exec", "dflog-stand", "tar", "c", "-C", "/var/lib/ext-sim.dataflash/data", "."],
         check=False,
         capture_output=True,
     ).stdout

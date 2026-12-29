@@ -11,6 +11,7 @@ READ = ("LOG_BACKEND_TYPE", "LOG_BITMASK", "LOG_MAV_BUFSIZE", "LOG_FILE_MB_FREE"
 @dataclass(frozen=True)
 class State:
     connected: bool = False
+    unreachable: bool = False
     ardupilot: bool = True
     armed: bool = False
     kind: int = 2
