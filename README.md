@@ -8,7 +8,7 @@ An Aircast extension that saves every ArduPilot flight log on the companion comp
 
 **[Get the free setup guide →](https://aircast.one/docs/start/what-you-need?utm_source=github&utm_medium=readme&utm_campaign=aircast-dataflash)**
 
-Crashed, or the log makes no sense? **[Ask for a log review →](https://aircast.one/extensions/@aircast/dataflash?utm_source=github&utm_medium=readme&utm_campaign=aircast-dataflash)** You don't need Aircast on the drone.
+Want to try it on a real drone? **[Get free help setting it up →](https://aircast.one/contact?extension=%40aircast%2Fdataflash&utm_source=github&utm_medium=readme&utm_campaign=aircast-dataflash#message-form)** In return, tell me what worked and what didn't.
 
 **It has only run in simulation (ArduPilot 4.7.2 SITL). It has not run on a Raspberry Pi, over a real serial cable or on a real drone.** See [What was tested](#what-was-tested).
 
