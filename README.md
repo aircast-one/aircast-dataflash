@@ -10,7 +10,7 @@ An Aircast extension that saves every ArduPilot flight log on the companion comp
 
 Want to try it on a real drone? **[Get free help setting it up →](https://aircast.one/contact?extension=%40aircast%2Fdataflash&utm_source=github&utm_medium=readme&utm_campaign=aircast-dataflash#message-form)** In return, tell me what worked and what didn't.
 
-**It has only run in simulation (ArduPilot 4.7.2 SITL). It has not run on a Raspberry Pi, over a real serial cable or on a real drone.** See [What was tested](#what-was-tested).
+**It runs on a Raspberry Pi 4 with a real flight controller over USB, in simulated flights (ArduPilot Copter 4.7.2). It has not run over a real serial cable or on a real drone.** See [What was tested](#what-was-tested).
 
 It never arms, changes the flight mode or moves the drone. It changes a parameter only when you press the button that says so, while the drone is disarmed, and through the Flight controller tools extension, which saves a backup first.
 
@@ -29,10 +29,14 @@ It never arms, changes the flight mode or moves the drone. It changes a paramete
 2. Open it and press **Record on this computer**. This sets `LOG_BACKEND_TYPE` to also stream, and `LOG_MAV_BUFSIZE` to 50. Logging to the SD card stays on.
 3. Restart the flight controller. The page says **Ready to record**.
 
-### Two things to know first
+### Before you fly
 
 - **ArduPilot refuses to arm when the stream is on and nobody receives it** ("Logging failed"). If this computer is off or the extension is stopped, the drone will not arm. Press **Stop recording here** before you uninstall. A drone that is already flying keeps flying.
 - **The link must be fast enough.** The log takes about 28 kB/s on top of telemetry. See the table below. A slow serial link loses parts of the log, and the report says how many. It needs 460800 baud or more, or USB. Aircast uses 115200 on serial pins unless you change it. The page shows the speed your link runs at, and warns when it is too slow.
+
+### The copy saved in flight has less detail
+
+ArduPilot sends the fast messages at most 10 times a second each (`LOG_MAV_RATEMAX`, 10 by default). That is enough for the report. In one flight all events and messages arrived, and the motion sensors came in 17 times a second here and 50 times on the flight controller's card. For close work on vibration or tuning, copy the log from the flight controller.
 
 ## Space
 
@@ -71,6 +75,20 @@ The motor and position checks follow ArduCopter. On planes and rovers the motor 
 
 ## What was tested
 
+### On a Raspberry Pi
+
+Version 0.1.1 from the store on a Raspberry Pi 4, with a CUAV X7 over USB. The flight controller ran ArduPilot Copter 4.7.2 built for [simulation on hardware](https://ardupilot.org/dev/docs/sim-on-hardware.html): the real board, a simulated flight, no motors.
+
+| Test | Result |
+| --- | --- |
+| Turn recording on with the button, restart, fly 77 seconds, land | Saved while flying. 0 of 11,356 parts missing. The report found nothing wrong |
+| The same flight against the flight controller's own log | The same events at the same times. Fast messages are fewer, as [above](#the-copy-saved-in-flight-has-less-detail) |
+| Time until the saved flight is ready | About 10 seconds after landing |
+| Copy a 4 MB log from the flight controller, twice | The same byte for byte |
+| A flight controller that doesn't know the date | The flight is called "Log 1" |
+
+### In the simulator
+
 Everything below ran in ArduPilot Copter 4.7.2 SITL, with this extension installed in the sandbox of a real `aircastd` (1.1.0 in development), on a Mac.
 
 | Test | Result |
@@ -96,7 +114,7 @@ How much of the log gets through a serial link (SITL's baud limit):
 
 When messages are lost, the report says so and suggests a faster link.
 
-**Not tested:** a Raspberry Pi, a real flight controller, a real serial cable, a real SD card, planes and rovers, other ArduPilot versions.
+**Not tested:** a real drone, a real serial cable, losing power in flight on real hardware, planes and rovers, other ArduPilot versions.
 
 ## Develop
 
