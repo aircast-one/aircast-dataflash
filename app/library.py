@@ -8,6 +8,8 @@ MB = 1_000_000
 RESERVE = 500 * MB
 KEEP = 3
 BLOCK = 200
+CLOCK_SET = 1_000_000_000
+NO_CLOCK = 0xFFFFFFFF
 
 
 def missing_blocks(path):
@@ -73,6 +75,10 @@ class Library:
         part.replace(path)
         self.write(path.with_suffix(".json"), about)
         return path
+
+
+def dated(moment):
+    return moment if CLOCK_SET < moment < NO_CLOCK else None
 
 
 def stamp(moment):

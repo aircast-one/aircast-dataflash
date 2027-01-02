@@ -1,6 +1,6 @@
 {
   "id": "@aircast/dataflash",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": "Autopilot logs",
   "author": "Aircast",
   "summary": "Saves every ArduPilot flight log on this computer and explains it after landing.",

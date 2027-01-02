@@ -5,7 +5,7 @@ import time
 from dataclasses import dataclass
 
 from aircast import Refused
-from library import stamp
+from library import dated, stamp
 from link import AUTOPILOT, mavlink
 
 CHUNK = 90
@@ -13,7 +13,6 @@ WINDOW = 50
 STALL = 1.5
 TRIES = 20
 LISTING = 5
-CLOCK_SET = 1_000_000_000
 
 
 @dataclass(frozen=True)
@@ -125,7 +124,7 @@ class Downloads:
                 self.fetch(entry, file)
                 file.flush()
                 os.fsync(file.fileno())
-            when = entry.written if entry.written > CLOCK_SET else None
+            when = dated(entry.written)
             name = f"fc-{entry.number:05d}" + (f"-{stamp(when)}" if when else "")
             self.library.add(part, name, {"began": when, "from": "autopilot", "number": entry.number})
             self.progress = None

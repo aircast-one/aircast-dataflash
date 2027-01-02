@@ -10,18 +10,19 @@ LOG = bytes(range(256)) * 300
 
 
 class Autopilot:
-    def __init__(self, folder, lose=(), dies_after=None):
+    def __init__(self, folder, lose=(), dies_after=None, written=1_700_000_000):
         self.link = FakeLink(Clock())
         self.link.answer = self.answer
         self.lose = set(lose)
         self.dies_after = dies_after
+        self.written = written
         self.downloads = Downloads(self.link, library(folder), stall=0.02)
 
     def answer(self, message):
         kind = message.get_type()
         if kind == "LOG_REQUEST_LIST":
             for number, size in ((1, len(LOG)), (2, 0)):
-                self.downloads.entry(entry(number, size, 2, 1_700_000_000))
+                self.downloads.entry(entry(number, size, 2, self.written))
         if kind == "LOG_REQUEST_DATA":
             for offset in range(message.ofs, min(message.ofs + message.count, len(LOG)), 90):
                 if self.dies_after is not None and offset >= self.dies_after:
@@ -45,6 +46,15 @@ def test_a_log_is_copied_whole_even_when_parts_get_lost(tmp_path):
     assert path.name == "fc-00001-20231114-221320.bin"
     assert path.read_bytes() == LOG
     assert autopilot.link.sent[-1].get_type() == "LOG_REQUEST_END"
+
+
+@pytest.mark.parametrize("written", [0, 0xFFFFFFFF])
+def test_a_log_from_a_flight_controller_without_a_clock_has_no_date(tmp_path, written):
+    autopilot = Autopilot(tmp_path, written=written)
+    autopilot.copy(1)
+    (path,) = autopilot.downloads.library.finished()
+    assert path.name == "fc-00001.bin"
+    assert autopilot.downloads.library.about(path)["began"] is None
 
 
 def test_a_copy_that_stops_leaves_no_half_file(tmp_path):
