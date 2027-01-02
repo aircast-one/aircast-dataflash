@@ -8,6 +8,7 @@ os.environ["MAVLINK20"] = "1"
 os.environ["MAVLINK_DIALECT"] = "ardupilotmega"
 
 from checks import Log, examine, flight, shown
+from library import dated
 from pymavlink import DFReader
 
 PACE = 0.19
@@ -25,7 +26,6 @@ EVERY = {"EV": ("Id",), "ARM": ("ArmState",), "ERR": ("Subsys", "ECode"), "MSG":
 FIELDS = {**SLOW, **EVERY}
 ROWS = {kind: namedtuple(kind, ("T", *fields)) for kind, fields in FIELDS.items()}
 SENSOR = {"VIBE": "IMU", "BAT": "Inst", "MAG": "I"}
-CLOCK_SET = 1_000_000_000
 
 
 class Unreadable(Exception):
@@ -65,7 +65,7 @@ def read(path, missing=0, blocks=0):
         rows[kind].append(row)
         end = max(end, moment)
         boot = message._timestamp - moment
-    return Log(rows, params, end, missing, blocks, sum(reader.counts)), boot if boot > CLOCK_SET else None
+    return Log(rows, params, end, missing, blocks, sum(reader.counts)), dated(boot)
 
 
 def report(path, about):
